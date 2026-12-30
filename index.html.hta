@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#064e3b" />
+  <title>PACS Handover System — W/139</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body { background-color: #f1f5f9; color: #0f172a; }
+    @media print {
+      body { background: #fff !important; color: #000 !important; font-size: 11px; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      main { margin: 0 !important; padding: 0 !important; }
+      table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; }
+      th, td { border: 1px solid #334155 !important; padding: 5px 6px !important; text-align: left; font-size: 10px; }
+      th { background: #e2e8f0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+    .print-only { display: none; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.18s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-box" class="no-print fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Mobile Header -->
+  <header class="no-print lg:hidden bg-emerald-950 text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30 shadow">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button type="button" onclick="toggleSidebar(true)" class="p-2 rounded-lg hover:bg-emerald-900" aria-label="Menu">☰</button>
+      <div class="truncate">
+        <div class="font-bold text-sm truncate">PACS Handover — W/139</div>
+        <div class="text-[11px] text-emerald-300 truncate">Charge Date: 31-12-2026</div>
+      </div>
+    </div>
+    <button type="button" onclick="openPrintRegister()" class="bg-amber-400 text-emerald-950 font-bold text-xs px-3 py-2 rounded-lg shrink-0">Print</button>
+  </header>
+
+  <div id="sidebar-backdrop" class="no-print fixed inset-0 bg-slate-950/50 z-40 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+  <div class="flex flex-1 min-h-screen">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="no-print fixed lg:sticky top-0 left-0 z-40 h-screen w-72 bg-emerald-950 text-emerald-50 flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-xl">
+      <div class="p-5 border-b border-emerald-800/80 flex items-center justify-between">
+        <div>
+          <div class="font-extrabold text-base text-white leading-tight">PACS Handover</div>
+          <div class="text-[11px] text-emerald-300 mt-0.5">The P.K. Gudem PACS Ltd. W/139</div>
+        </div>
+        <button type="button" onclick="openSettingsModal()" class="text-xs bg-emerald-800 hover:bg-emerald-700 px-2.5 py-1.5 rounded-lg font-semibold">Settings</button>
+      </div>
+      <nav id="nav-list" class="flex-1 overflow-y-auto px-3 py-3 space-y-1 text-sm"></nav>
+      <div class="p-3 border-t border-emerald-800/80 space-y-2">
+        <button type="button" onclick="openHeadModal()" class="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-semibold py-2 px-3 rounded-xl text-xs">+ Create Main / Custom Head</button>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="exportAllExcelOrCSV()" class="bg-amber-400 hover:bg-amber-300 text-emerald-950 font-bold py-2 px-2 rounded-xl text-xs">Overall Excel</button>
+          <button type="button" onclick="openPrintRegister()" class="bg-white/15 hover:bg-white/25 text-white font-semibold py-2 px-2 rounded-xl text-xs">Print A4</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-10">
+      <!-- Status Bar + Global Search -->
+      <div class="no-print max-w-7xl mx-auto mb-4 bg-white border border-slate-200 rounded-2xl px-4 py-3 flex flex-col gap-2.5 text-xs shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="status-summary" class="text-slate-600 font-medium">Ready</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="exportAllExcelOrCSV()" class="px-3 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold border border-amber-200">Overall Report</button>
+            <button type="button" onclick="loadSampleData()" class="px-3 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold border border-emerald-200">Load Sample Data</button>
+            <button type="button" onclick="resetDemoData()" class="px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold border border-rose-200">Reset Demo</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+          <input id="global-search-input" value="" oninput="onGlobalSearchInput(this.value)" placeholder="Search across ALL reports (GL, Name, Loan No, File, SB, Case No...)" class="flex-1 min-w-[220px] rounded-xl border border-slate-300 px-3.5 py-2 text-xs bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-none" />
+          <button type="button" onclick="nextGlobalMatch()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold">Next Match</button>
+          <button type="button" onclick="clearGlobalSearch()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Clear</button>
+        </div>
+        <div id="global-search-results" class="hidden bg-emerald-50/60 border border-emerald-200 rounded-xl p-2.5 max-h-56 overflow-y-auto space-y-1"></div>
+      </div>
+
+      <div id="app-view" class="no-print max-w-7xl mx-auto fade-in"></div>
+      <div id="print-register" class="print-only"></div>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Bar -->
+  <nav class="no-print lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 flex justify-around py-2 text-[11px] font-semibold z-30">
+    <button type="button" onclick="go('dashboard')" class="px-2 py-1 text-emerald-900">Dashboard</button>
+    <button type="button" onclick="go('members')" class="px-2 py-1 text-slate-700">Members</button>
+    <button type="button" onclick="go('loans')" class="px-2 py-1 text-slate-700">Loans</button>
+    <button type="button" onclick="go('legal')" class="px-2 py-1 text-slate-700">Legal</button>
+    <button type="button" onclick="toggleSidebar(true)" class="px-2 py-1 text-slate-700">More</button>
+  </nav>
+
+  <!-- Create Custom / Main Head Modal -->
+  <div id="head-modal" class="no-print fixed inset-0 bg-slate-950/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-lg text-slate-900">Create Main / Custom Head</h3>
+        <button type="button" onclick="closeModal('head-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <form onsubmit="submitHeadModal(event)" novalidate class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Head Category</label>
+          <select id="hm-category" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <option value="mainHeads">New Main Head (Sidebar + Dashboard Box)</option>
+            <option value="customModules">Custom Module Sub-Type</option>
+            <option value="loanTypes">Loan Type</option>
+            <option value="docCategories">Document Category</option>
+            <option value="legalTypes">Legal Action Type</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Head Name</label>
+          <input type="text" id="hm-name" placeholder="e.g., Fertilizer Stock / Vehicle Logs" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('head-modal')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-sm font-semibold">Add Head</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="no-print fixed inset-0 bg-slate-950/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-lg text-slate-900">Society Branding & Handover Settings</h3>
+        <button type="button" onclick="closeModal('settings-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <form onsubmit="submitSettingsModal(event)" novalidate class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Society Name & Reg. No.</label>
+          <input type="text" id="st-society" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Handover Date</label>
+          <input type="text" id="st-date" placeholder="31-12-2026" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">CEO / President</label>
+          <input type="text" id="st-ceo" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Retiring Secretary</label>
+          <input type="text" id="st-retiring" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Receiving Officer / New Secretary</label>
+          <input type="text" id="st-incoming" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div class="sm:col-span-2 flex justify-end gap-2 pt-3">
+          <button type="button" onclick="closeModal('settings-modal')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white text-sm font-semibold">Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirm-modal" class="no-print fixed inset-0 bg-slate-950/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+      <h3 id="confirm-title" class="font-bold text-lg text-slate-900 mb-1">Confirm</h3>
+      <p id="confirm-msg" class="text-sm text-slate-600 mb-5">Are you sure?</p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('confirm-modal')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium">Cancel</button>
+        <button type="button" id="confirm-yes" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'pkgudem_pacs_handover_v6';
+    const BASE_KEYS = [
+      'members', 'loans', 'admissionRegisters', 'minutesBooks', 'importantFiles',
+      'electronicStationery', 'ledgers', 'cashbooks', 'audits', 'importantReports',
+      'legalActions', 'receiptBooks', 'otherDocs', 'customEntries'
+    ];
+
+    const DEFAULT_DATA = {
+      meta: {
+        societyName: 'The P.K. Gudem Primary Agricultural Cooperative Credit Society Ltd. No. W/139',
+        handoverDate: '31-12-2026',
+        retiringSecretary: '',
+        incomingSecretary: '',
+        ceoName: ''
+      },
+      heads: {
+        loanTypes: ['ST Crop Loan', 'ST Other', 'MT Loan', 'LT Loan', 'KCC', 'SHG', 'Jewel Loan', 'Others'],
+        legalTypes: ['71', 'EP'],
+        docCategories: ['Case Doc', 'Office Doc', 'Audit Reply', 'Resolution', 'Court Notice'],
+        customModules: ['Fertilizer & Stock Register', 'Bank Passbooks & Cheques']
+      },
+      customMainHeads: [],
+      customMainData: {},
+      members: [],
+      loans: [],
+      admissionRegisters: [],
+      minutesBooks: [],
+      importantFiles: [],
+      electronicStationery: [],
+      ledgers: [],
+      cashbooks: [],
+      audits: [],
+      importantReports: [],
+      legalActions: [],
+      receiptBooks: [],
+      otherDocs: [],
+      customEntries: []
+    };
+
+    const SIMPLE_SCHEMAS = {
+      admissionRegisters: {
+        title: 'Admission Registers',
+        sub: 'Book Number, Count, Remarks.',
+        fields: [
+          { k: 'bookNum', l: 'Book Number' },
+          { k: 'count', l: 'Count' },
+          { k: 'remarks', l: 'Remarks' }
+        ]
+      },
+      minutesBooks: {
+        title: 'Minutes Books',
+        sub: 'Name of the book, Date range (From - To), Count, Remarks.',
+        fields: [
+          { k: 'bookName', l: 'Name of the Book' },
+          { k: 'fromDate', l: 'From Date' },
+          { k: 'toDate', l: 'To Date' },
+          { k: 'count', l: 'Count' },
+          { k: 'remarks', l: 'Remarks' }
+        ]
+      },
+      electronicStationery: {
+        title: 'Electronic Stationery',
+        sub: 'Device name, Working status selection, Count of devices, Remarks.',
+        fields: [
+          { k: 'deviceName', l: 'Name of the Device' },
+          { k: 'workingStatus', l: 'Working Status', opts: ['Working', 'Not Working', 'Repairable'] },
+          { k: 'count', l: 'Count of Devices' },
+          { k: 'remarks', l: 'Remarks' }
+        ]
+      },
+      ledgers: {
+        title: 'Ledgers',
+        sub: 'Name, number of books, date range, where kept, CEO at that time.',
+        fields: [
+          { k: 'name', l: 'Ledger Name' },
+          { k: 'books', l: 'Books' },
+          { k: 'fromDate', l: 'From Date' },
+          { k: 'toDate', l: 'To Date' },
+          { k: 'whereKept', l: 'Where Kept' },
+          { k: 'ceo', l: 'CEO at that time' }
+        ]
+      },
+      cashbooks: {
+        title: 'Cash Books (FY Wise)',
+        sub: 'Financial Year wise entries, opening/closing notes, CEO.',
+        fields: [
+          { k: 'fy', l: 'FY' },
+          { k: 'name', l: 'Cash Book' },
+          { k: 'openingClosing', l: 'Opening / Closing Notes' },
+          { k: 'ceo', l: 'CEO' },
+          { k: 'date', l: 'Date' }
+        ]
+      },
+      audits: {
+        title: 'Audit Reports',
+        sub: 'Name, FY, Auditor, CEO.',
+        fields: [
+          { k: 'name', l: 'Audit Name' },
+          { k: 'fy', l: 'FY' },
+          { k: 'auditor', l: 'Auditor' },
+          { k: 'ceo', l: 'CEO' },
+          { k: 'date', l: 'Date' }
+        ]
+      },
+      importantReports: {
+        title: 'Important Reports',
+        sub: 'Name, Date, Note, Related to (Case Doc / Office Doc / etc.).',
+        fields: [
+          { k: 'name', l: 'Report Name' },
+          { k: 'date', l: 'Date' },
+          { k: 'relatedTo', l: 'Related To', optsKey: 'docCategories' },
+          { k: 'note', l: 'Note' }
+        ]
+      },
+      receiptBooks: {
+        title: 'Receipt Books',
+        sub: 'Financial Year, How many books, From Date, To Date.',
+        fields: [
+          { k: 'fy', l: 'FY' },
+          { k: 'count', l: 'How Many Books' },
+          { k: 'fromDate', l: 'From Date' },
+          { k: 'toDate', l: 'To Date' }
+        ]
+      },
+      otherDocs: {
+        title: 'Other / Pending Documents',
+        sub: 'Document name, Date, Serial Number, Remarks.',
+        fields: [
+          { k: 'name', l: 'Document Name' },
+          { k: 'date', l: 'Date' },
+          { k: 'serialNo', l: 'Serial Number' },
+          { k: 'remarks', l: 'Remarks' }
+        ]
+      },
+      customEntries: {
+        title: 'Custom Modules',
+        sub: 'Unlimited custom module entries with full edit/delete.',
+        fields: [
+          { k: 'moduleHead', l: 'Custom Module', optsKey: 'customModules' },
+          { k: 'title', l: 'Title' },
+          { k: 'date', l: 'Date' },
+          { k: 'refNo', l: 'Ref/Serial' },
+          { k: 'remarks', l: 'Remarks' }
+        ]
+      }
+    };
+
+    const DEFAULT_CUSTOM_FIELDS = [
+      { k: 'title', l: 'Title / Item Name' },
+      { k: 'refNo', l: 'Ref / Book No' },
+      { k: 'date', l: 'Date' },
+      { k: 'count', l: 'Count' },
+      { k: 'remarks', l: 'Remarks' }
+    ];
+
+    let db = loadDB();
+    let route = 'dashboard';
+    let editId = null;
+    let search = '';
+    let searchMatchIdx = 0;
+    let globalQuery = '';
+    let globalMatches = [];
+    let globalMatchIdx = 0;
+    let confirmFn = null;
+    let loanPassbooks = [''];
+    let loanDeclarations = [{ year: '', number: '' }];
+    let memberLandRecords = [{ surveyNo: '', khatha: '', extent: '', village: '' }];
+    let pendingAttachment = null;
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_DATA);
+        const p = JSON.parse(raw);
+        const mergedHeads = { ...DEFAULT_DATA.heads, ...(p.heads || {}) };
+        ['ST Other', 'Others'].forEach(opt => {
+          if (!mergedHeads.loanTypes.includes(opt)) mergedHeads.loanTypes.push(opt);
+        });
+        return {
+          ...structuredClone(DEFAULT_DATA),
+          ...p,
+          meta: { ...DEFAULT_DATA.meta, ...(p.meta || {}) },
+          heads: mergedHeads,
+          customMainHeads: Array.isArray(p.customMainHeads) ? p.customMainHeads : [],
+          customMainData: p.customMainData || {}
+        };
+      } catch {
+        return structuredClone(DEFAULT_DATA);
+      }
+    }
+
+    function saveDB() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        updateStatusBar();
+        return true;
+      } catch {
+        toast('Storage full/error (large attachments may exceed browser storage).', 'err');
+        return false;
+      }
+    }
+
+    function uid(prefix = 'r') { return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6); }
+    function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+    function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
+
+    function isCustomMain(key) { return key.startsWith('mh_'); }
+    function getRecords(key) { return isCustomMain(key) ? (db.customMainData[key] || []) : (db[key] || []); }
+    function setRecords(key, arr) {
+      if (isCustomMain(key)) db.customMainData[key] = arr;
+      else db[key] = arr;
+    }
+
+    function getHeadLabel(key) {
+      const map = {
+        members: 'Member Master (GL)',
+        loans: 'Member Loans Records',
+        admissionRegisters: 'Admission Registers',
+        minutesBooks: 'Minutes Books',
+        importantFiles: 'Society Important Files',
+        electronicStationery: 'Electronic Stationery',
+        ledgers: 'Ledgers',
+        cashbooks: 'Cash Books (FY)',
+        audits: 'Audit Reports',
+        importantReports: 'Important Reports',
+        legalActions: 'Legal Action (71/EP)',
+        receiptBooks: 'Receipt Books',
+        otherDocs: 'Other / Pending Docs',
+        customEntries: 'Custom Modules'
+      };
+      if (map[key]) return map[key];
+      return db.customMainHeads.find(h => h.id === key)?.label || key;
+    }
+
+    function keyToRoute(key) {
+      return key === 'legalActions' ? 'legal' : key;
+    }
+
+    function onGlobalSearchInput(q) {
+      globalQuery = q.trim();
+      globalMatchIdx = 0;
+      computeGlobalMatches();
+      renderGlobalSearchPanel();
+    }
+
+    function computeGlobalMatches() {
+      const q = globalQuery.toLowerCase();
+      if (!q) { globalMatches = []; return; }
+      const keys = [...BASE_KEYS, ...db.customMainHeads.map(h => h.id)];
+      const hits = [];
+      keys.forEach(key => {
+        const list = getRecords(key);
+        list.forEach((rec, idx) => {
+          const text = Object.entries(rec)
+            .filter(([k]) => k !== 'id' && k !== 'attachment' && k !== 'landRecords' && k !== 'passbooks' && k !== 'declarations')
+            .map(([, v]) => String(v ?? ''))
+            .join(' | ');
+          if (text.toLowerCase().includes(q)) {
+            hits.push({ key, route: keyToRoute(key), headLabel: getHeadLabel(key), recId: rec.id, idx, preview: text.slice(0, 120) });
+          }
+        });
+      });
+      globalMatches = hits;
+    }
+
+    function renderGlobalSearchPanel() {
+      const box = document.getElementById('global-search-results');
+      if (!globalQuery) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      box.classList.remove('hidden');
+      if (!globalMatches.length) {
+        box.innerHTML = `<div class="text-xs text-slate-500 px-2 py-1">No matching reports found for "<strong>${esc(globalQuery)}</strong>".</div>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="text-[11px] font-bold text-emerald-900 px-2">Found ${globalMatches.length} matches (Showing ${globalMatchIdx + 1}/${globalMatches.length})</div>
+        ${globalMatches.slice(0, 15).map((m, i) => `
+          <button type="button" onclick="jumpToGlobalMatch(${i})" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 ${i === globalMatchIdx ? 'bg-amber-200/80 text-slate-900 font-semibold' : 'hover:bg-white text-slate-700'}">
+            <span class="truncate"><strong class="text-emerald-900">[${esc(m.headLabel)}]</strong> ${esc(m.preview)}</span>
+            <span class="text-[10px] font-bold text-emerald-800 shrink-0">Open →</span>
+          </button>
+        `).join('')}
+      `;
+    }
+
+    function jumpToGlobalMatch(i) {
+      if (!globalMatches.length) return;
+      globalMatchIdx = ((i % globalMatches.length) + globalMatches.length) % globalMatches.length;
+      const m = globalMatches[globalMatchIdx];
+      route = m.route;
+      editId = null;
+      search = globalQuery;
+      searchMatchIdx = 0;
+      renderNav();
+      renderView();
+      renderGlobalSearchPanel();
+      const row = document.getElementById(`tbl-row-${searchMatchIdx}`);
+      if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function nextGlobalMatch() {
+      if (!globalQuery) return toast('Type something in global search first.', 'err');
+      computeGlobalMatches();
+      if (!globalMatches.length) return toast('No matches found.', 'err');
+      jumpToGlobalMatch(globalMatchIdx + 1);
+    }
+
+    function clearGlobalSearch() {
+      globalQuery = '';
+      globalMatches = [];
+      globalMatchIdx = 0;
+      const inp = document.getElementById('global-search-input');
+      if (inp) inp.value = '';
+      renderGlobalSearchPanel();
+    }
+
+    function toast(msg, type = 'ok') {
+      const box = document.getElementById('toast-box');
+      const d = document.createElement('div');
+      d.className = `${type === 'err' ? 'bg-rose-700' : 'bg-emerald-800'} text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg pointer-events-auto`;
+      d.textContent = msg;
+      box.appendChild(d);
+      setTimeout(() => d.remove(), 2800);
+    }
+
+    function confirmAction(title, msg, fn) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      confirmFn = fn;
+      openModal('confirm-modal');
+    }
+
+    function openModal(id) { const m = document.getElementById(id); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeModal(id) { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function toggleSidebar(open) {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full', !open);
+      document.getElementById('sidebar-backdrop').classList.toggle('hidden', !open);
+    }
+
+    function parseUploadedFile(file, onRows) {
+      const reader = new FileReader();
+      const isText = file.name.toLowerCase().endsWith('.csv') || file.name.toLowerCase().endsWith('.tsv');
+      reader.onload = ev => {
+        try {
+          if (typeof XLSX === 'undefined') {
+            toast('SheetJS library not loaded.', 'err');
+            return;
+          }
+          const wb = isText
+            ? XLSX.read(typeof ev.target.result === 'string' ? ev.target.result : new TextDecoder().decode(ev.target.result), { type: 'string' })
+            : XLSX.read(ev.target.result, { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+          onRows(rows);
+        } catch {
+          toast('Failed to parse uploaded file.', 'err');
+        }
+      };
+      if (isText) reader.readAsText(file);
+      else reader.readAsArrayBuffer(file);
+    }
+
+    function pickCol(r, keys) {
+      const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const targets = keys.map(norm);
+      for (const k of Object.keys(r)) {
+        if (targets.includes(norm(k))) return String(r[k] ?? '').trim();
+      }
+      return '';
+    }
+
+    function getNavItems() {
+      const base = [
+        { id: 'dashboard', label: 'Dashboard' },
+        { id: 'members', label: 'Member Master (GL)', key: 'members' },
+        { id: 'loans', label: 'Member Loans Records', key: 'loans' },
+        { id: 'admissionRegisters', label: 'Admission Registers', key: 'admissionRegisters' },
+        { id: 'minutesBooks', label: 'Minutes Books', key: 'minutesBooks' },
+        { id: 'importantFiles', label: 'Society Important Files', key: 'importantFiles' },
+        { id: 'electronicStationery', label: 'Electronic Stationery', key: 'electronicStationery' },
+        { id: 'ledgers', label: 'Ledgers', key: 'ledgers' },
+        { id: 'cashbooks', label: 'Cash Books (FY)', key: 'cashbooks' },
+        { id: 'audits', label: 'Audit Reports', key: 'audits' },
+        { id: 'importantReports', label: 'Important Reports', key: 'importantReports' },
+        { id: 'legal', label: 'Legal Action (71/EP)', key: 'legalActions' },
+        { id: 'receiptBooks', label: 'Receipt Books', key: 'receiptBooks' },
+        { id: 'otherDocs', label: 'Other / Pending Docs', key: 'otherDocs' },
+        { id: 'customEntries', label: 'Custom Modules', key: 'customEntries' }
+      ];
+      db.customMainHeads.forEach(h => base.push({ id: h.id, label: h.label, key: h.id }));
+      return base;
+    }
+
+    function svgIcon(name, cls = 'w-4 h-4') {
+      const p = {
+        members: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        loans: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+        admissionRegisters: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+        minutesBooks: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',
+        importantFiles: '<path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+        electronicStationery: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+        ledgers: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+        cashbooks: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+        audits: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+        importantReports: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6"/>',
+        legal: '<path d="M12 3v18M5 8h14M6 8l-3 7h6l-3-7zm12 0l-3 7h6l-3-7z"/>',
+        receiptBooks: '<path d="M4 2v20l3-2 3 2 2-2 2 2 3-2 3 2V2l-3 2-3-2-2 2-2-2-3 2-3-2z"/><path d="M8 10h8M8 14h5"/>',
+        otherDocs: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+        customEntries: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+        settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+        export: '<path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+        print: '<path d="M6 9V2h12v7"/><rect x="6" y="14" width="12" height="8"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>',
+        plus: '<path d="M12 5v14M5 12h14"/>'
+      };
+      return `<svg class="${cls} shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p[name] || p.customEntries}</svg>`;
+    }
+
+    const DASH_STYLE = {
+      members: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+      loans: 'bg-amber-100 text-amber-900 border-amber-200',
+      admissionRegisters: 'bg-cyan-100 text-cyan-800 border-cyan-200',
+      minutesBooks: 'bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200',
+      importantFiles: 'bg-rose-100 text-rose-800 border-rose-200',
+      electronicStationery: 'bg-blue-100 text-blue-800 border-blue-200',
+      ledgers: 'bg-sky-100 text-sky-800 border-sky-200',
+      cashbooks: 'bg-teal-100 text-teal-800 border-teal-200',
+      audits: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+      importantReports: 'bg-violet-100 text-violet-800 border-violet-200',
+      legal: 'bg-rose-100 text-rose-800 border-rose-200',
+      receiptBooks: 'bg-orange-100 text-orange-800 border-orange-200',
+      otherDocs: 'bg-slate-200 text-slate-800 border-slate-300',
+      customEntries: 'bg-lime-100 text-lime-800 border-lime-200'
+    };
+
+    function renderNav() {
+      document.getElementById('nav-list').innerHTML = getNavItems().map(n => {
+        const active = route === n.id;
+        const cnt = n.key ? getRecords(n.key).length : null;
+        return `<button type="button" onclick="go('${n.id}')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-medium ${active ? 'bg-emerald-700 text-white' : 'text-emerald-100/80 hover:bg-emerald-900'}">
+          <span class="flex items-center gap-2.5 truncate">${svgIcon(n.id, 'w-3.5 h-3.5')} <span class="truncate">${esc(n.label)}</span></span>
+          ${cnt !== null ? `<span class="text-[11px] px-2 py-0.5 rounded-full ${active ? 'bg-amber-400 text-emerald-950 font-bold' : 'bg-emerald-900 text-emerald-200'}">${cnt}</span>` : ''}
+        </button>`;
+      }).join('');
+    }
+
+    function updateStatusBar() {
+      const baseTotal = BASE_KEYS.reduce((s, k) => s + (db[k]?.length || 0), 0);
+      const customTotal = db.customMainHeads.reduce((s, h) => s + (db.customMainData[h.id]?.length || 0), 0);
+      document.getElementById('status-summary').innerHTML =
+        `<strong>${esc(db.meta.societyName)}</strong> &bull; Saved Records: <strong>${baseTotal + customTotal}</strong> &bull; Handover: <strong>${esc(db.meta.handoverDate || '31-12-2026')}</strong>`;
+    }
+
+    function go(nextRoute) {
+      route = nextRoute;
+      editId = null;
+      search = '';
+      searchMatchIdx = 0;
+      pendingAttachment = null;
+      loanPassbooks = [''];
+      loanDeclarations = [{ year: '', number: '' }];
+      memberLandRecords = [{ surveyNo: '', khatha: '', extent: '', village: '' }];
+      toggleSidebar(false);
+      renderNav();
+      renderView();
+    }
+
+    function inputField(id, label, v = '', ph = '', extra = '') {
+      return `<div><label class="block text-xs font-semibold text-slate-700 mb-1">${label}</label><input id="${id}" value="${esc(v)}" placeholder="${ph}" ${extra} class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-emerald-600 outline-none" /></div>`;
+    }
+
+    function selectField(id, label, opts, v = '') {
+      return `<div><label class="block text-xs font-semibold text-slate-700 mb-1">${label}</label><select id="${id}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-emerald-600 outline-none"><option value="">-- Select --</option>${opts.map(o => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
+    }
+
+    function dateField(id, label, v = '') {
+      const pId = id + '_cal';
+      return `<div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">${label}</label>
+        <div class="flex gap-1.5">
+          <input id="${id}" value="${esc(v)}" placeholder="DD-MM-YYYY" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-emerald-600 outline-none" />
+          <button type="button" onclick="document.getElementById('${pId}').showPicker ? document.getElementById('${pId}').showPicker() : document.getElementById('${pId}').click()" class="px-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-emerald-50 text-xs font-bold">Cal</button>
+          <input id="${pId}" type="date" class="sr-only" onchange="if(this.value){const [y,m,d]=this.value.split('-');document.getElementById('${id}').value=d+'-'+m+'-'+y;}" />
+        </div>
+      </div>`;
+    }
+
+    function headerBar(title, sub, exportKey) {
+      return `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <div><h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">${esc(title)}</h2><p class="text-xs sm:text-sm text-slate-500">${esc(sub)}</p></div>
+        ${exportKey ? `<div class="flex flex-wrap gap-2">
+          <button type="button" onclick="exportKeyExcel('${exportKey}')" class="inline-flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-bold px-3.5 py-2 rounded-xl">${svgIcon('export','w-3.5 h-3.5')} Excel</button>
+          <button type="button" onclick="exportKeyCSV('${exportKey}')" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl">CSV</button>
+          <button type="button" onclick="openPrintRegister()" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-2 rounded-xl">${svgIcon('print','w-3.5 h-3.5')} Print</button>
+        </div>` : ''}
+      </div>`;
+    }
+
+    function masterUploadCard(key, title, colsText) {
+      return `<div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h3 class="font-bold text-slate-900 text-sm">${esc(title)} — Master Excel Upload</h3>
+          <p class="text-xs text-slate-500 mt-1">Columns: ${esc(colsText)}. Upload .xlsx / .xls / .csv / .tsv to import directly into entries.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 shrink-0">
+          <label class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer">
+            Upload Excel / CSV
+            <input type="file" accept=".xlsx,.xls,.csv,.tsv" class="hidden" onchange="uploadGenericFile(event,'${key}')" />
+          </label>
+          <button type="button" onclick="downloadTemplateFor('${key}')" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold px-3.5 py-2 rounded-xl">Master Template</button>
+        </div>
+      </div>`;
+    }
+
+    function lookupGL(glId, map) {
+      const gl = val(glId).toLowerCase();
+      if (!gl) return;
+      const m = db.members.find(x => String(x.glNo || '').toLowerCase() === gl);
+      if (!m) return;
+      Object.entries(map).forEach(([fieldId, key]) => {
+        const el = document.getElementById(fieldId);
+        if (el && m[key]) el.value = m[key];
+      });
+      toast(`Auto-filled GL ${m.glNo}: ${m.name || ''}`);
+    }
+
+    function renderView() {
+      const el = document.getElementById('app-view');
+      updateStatusBar();
+      if (route === 'dashboard') { el.innerHTML = viewDashboard(); return; }
+      if (route === 'members') { el.innerHTML = viewMembers(); renderMemberLandRows(); return; }
+      if (route === 'loans') { el.innerHTML = viewLoans(); renderLoanDynamic(); return; }
+      if (route === 'importantFiles') { el.innerHTML = viewImportantFiles(); return; }
+      if (route === 'legal') { el.innerHTML = viewLegal(); return; }
+      if (isCustomMain(route)) {
+        const head = db.customMainHeads.find(h => h.id === route);
+        el.innerHTML = viewSimple(route, head?.label || 'Custom Head', 'Custom main head with Excel upload/download & full edit/delete.', DEFAULT_CUSTOM_FIELDS);
+        return;
+      }
+      const schema = SIMPLE_SCHEMAS[route];
+      if (schema) {
+        const resolvedFields = schema.fields.map(f => f.optsKey ? { ...f, opts: db.heads[f.optsKey] } : f);
+        el.innerHTML = viewSimple(route, schema.title, schema.sub, resolvedFields);
+      }
+    }
+
+    function viewDashboard() {
+      const kpis = [
+        ['members', 'Members (GL)'], ['loans', 'Member Loans Records'], ['admissionRegisters', 'Admission Registers'],
+        ['minutesBooks', 'Minutes Books'], ['importantFiles', 'Society Important Files'], ['electronicStationery', 'Electronic Stationery'],
+        ['ledgers', 'Ledgers'], ['cashbooks', 'Cash Books'], ['audits', 'Audit Reports'], ['importantReports', 'Important Reports'],
+        ['legal', 'Legal Action (71/EP)'], ['receiptBooks', 'Receipt Books'], ['otherDocs', 'Other / Pending Docs'], ['customEntries', 'Custom Modules']
+      ];
+      db.customMainHeads.forEach(h => kpis.push([h.id, h.label]));
+      const completedCount = kpis.filter(([r]) => getRecords(r === 'legal' ? 'legalActions' : r).length > 0).length;
+
+      return `
+        <div class="bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 text-white rounded-2xl p-6 mb-6 shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              <span class="inline-flex items-center gap-1.5 bg-amber-400 text-emerald-950 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">Retirement Handover System</span>
+              <span class="inline-flex items-center gap-1 bg-white/15 text-emerald-100 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">${completedCount}/${kpis.length} Heads Ready</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold">${esc(db.meta.societyName)}</h2>
+            <p class="text-xs sm:text-sm text-emerald-200 mt-1">Handover Date: <strong>${esc(db.meta.handoverDate || '31-12-2026')}</strong> &bull; CEO: <strong>${esc(db.meta.ceoName || '—')}</strong></p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="openSettingsModal()" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 px-4 py-2.5 rounded-xl text-xs font-semibold">${svgIcon('settings','w-3.5 h-3.5')} Edit Branding</button>
+            <button type="button" onclick="exportAllExcelOrCSV()" class="inline-flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-emerald-950 px-4 py-2.5 rounded-xl text-xs font-bold">${svgIcon('export','w-3.5 h-3.5')} Download Overall Excel</button>
+            <button type="button" onclick="openPrintRegister()" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 rounded-xl text-xs font-bold">${svgIcon('print','w-3.5 h-3.5')} Print Register</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+          ${kpis.map(([r, label]) => {
+            const key = r === 'legal' ? 'legalActions' : r;
+            const count = getRecords(key).length;
+            const st = DASH_STYLE[r] || 'bg-emerald-100 text-emerald-800 border-emerald-200';
+            return `<div class="bg-white hover:bg-emerald-50/40 border border-slate-200 rounded-2xl p-4 shadow-sm transition flex flex-col justify-between gap-3">
+              <button type="button" onclick="go('${r}')" class="text-left w-full">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span class="w-10 h-10 rounded-xl ${st} border flex items-center justify-center">${svgIcon(r, 'w-5 h-5')}</span>
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${count > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}">${count > 0 ? 'Logged' : 'Pending'}</span>
+                </div>
+                <div class="text-2xl font-extrabold text-emerald-900">${count}</div>
+                <div class="text-sm font-bold text-slate-700 mt-0.5 truncate">${esc(label)}</div>
+              </button>
+              <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                <button type="button" onclick="go('${r}')" class="text-[11px] font-bold text-emerald-800 hover:underline">Open Head →</button>
+                <button type="button" onclick="exportKeyExcel('${key}')" class="text-[11px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-lg">Excel</button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 text-xs text-slate-600 flex items-center justify-between flex-wrap gap-3">
+          <div>All fields are optional. Upload Member Master Excel/CSV once, then type any <strong>GL Number</strong> in Member Loans Records or Legal Action to auto-fill details.</div>
+          <button type="button" onclick="openHeadModal()" class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3.5 py-2 rounded-xl">${svgIcon('plus','w-3.5 h-3.5')} Add Main Head</button>
+        </div>
+      `;
+    }
+
+    function viewImportantFiles() {
+      const r = editId ? db.importantFiles.find(x => x.id === editId) || {} : {};
+      const q = search.toLowerCase();
+      const rows = db.importantFiles.filter(x => !q || Object.values(x).some(v => String(v || '').toLowerCase().includes(q)));
+      const activeAtt = pendingAttachment || r.attachment || null;
+      return `
+        ${headerBar('Society Important Files', 'File name, Date, Purpose, Remarks, and Attachment.', 'importantFiles')}
+        ${masterUploadCard('importantFiles', 'Society Important Files', 'File Name, Date, Purpose, Remarks, Attachment Name')}
+        <form onsubmit="saveImportantFile(event)" novalidate class="bg-white border border-slate-200 rounded-2xl p-5 mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          ${inputField('if-name', 'File Name', r.fileName)}
+          ${dateField('if-date', 'Date', r.date)}
+          ${inputField('if-purpose', 'Purpose', r.purpose)}
+          ${inputField('if-remarks', 'Remarks', r.remarks)}
+          <div class="sm:col-span-2 lg:col-span-4 bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs">
+              <div class="font-bold text-slate-800">Attach File</div>
+              <div id="if-att-label" class="text-slate-500 mt-0.5">${activeAtt ? `${esc(activeAtt.name)} (${Math.round((activeAtt.size || 0) / 1024)} KB)` : 'No file attached'}</div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <label class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer">
+                Choose File
+                <input type="file" class="hidden" onchange="handleImportantFileAttach(event)" />
+              </label>
+              ${activeAtt ? `<button type="button" onclick="clearImportantFileAttach()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold px-3 py-2 rounded-xl">Remove Attachment</button>` : ''}
+            </div>
+          </div>
+          <div class="sm:col-span-2 lg:col-span-4 flex gap-2 pt-1">
+            <button type="submit" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-5 py-2.5 rounded-xl">${editId ? 'Update File Entry' : 'Save File Entry'}</button>
+            ${editId ? `<button type="button" onclick="editId=null;pendingAttachment=null;renderView();" class="bg-slate-100 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl">Cancel</button>` : ''}
+          </div>
+        </form>
+        ${renderTable('importantFiles', rows, [
+          { k: 'fileName', l: 'File Name' }, { k: 'date', l: 'Date' }, { k: 'purpose', l: 'Purpose' },
+          { k: 'remarks', l: 'Remarks' }, { k: 'attachmentName', l: 'Attachment' }
+        ], true)}
+      `;
+    }
+
+    function handleImportantFileAttach(e) {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      if (f.size > 2 * 1024 * 1024) toast('File > 2MB may exceed browser storage.', 'err');
+      const reader = new FileReader();
+      reader.onload = ev => {
+        pendingAttachment = { name: f.name, size: f.size, type: f.type, dataUrl: ev.target.result };
+        const lbl = document.getElementById('if-att-label');
+        if (lbl) lbl.textContent = `${f.name} (${Math.round(f.size / 1024)} KB)`;
+        toast(`Attached ${f.name}`);
+      };
+      reader.readAsDataURL(f);
+      e.target.value = '';
+    }
+
+    function clearImportantFileAttach() {
+      pendingAttachment = { cleared: true };
+      const lbl = document.getElementById('if-att-label');
+      if (lbl) lbl.textContent = 'No file attached';
+    }
+
+    function saveImportantFile(e) {
+      e.preventDefault();
+      const existing = editId ? db.importantFiles.find(x => x.id === editId) : null;
+      let att = existing?.attachment || null;
+      if (pendingAttachment?.cleared) att = null;
+      else if (pendingAttachment?.dataUrl) att = pendingAttachment;
+      const rec = {
+        id: editId || uid(),
+        fileName: val('if-name'),
+        date: val('if-date'),
+        purpose: val('if-purpose'),
+        remarks: val('if-remarks'),
+        attachment: att,
+        attachmentName: att?.name || ''
+      };
+      const i = db.importantFiles.findIndex(x => x.id === rec.id);
+      if (i > -1) db.importantFiles[i] = rec; else db.importantFiles.unshift(rec);
+      if (!saveDB()) return;
+      editId = null;
+      pendingAttachment = null;
+      renderNav();
+      renderView();
+      toast('Saved.');
+    }
+
+    function viewMembers() {
+      const m = editId ? db.members.find(x => x.id === editId) || {} : {};
+      const q = search.toLowerCase();
+      const rows = db.members.filter(x => !q || Object.values(x).some(v => String(v || '').toLowerCase().includes(q)));
+      return `
+        ${headerBar('Member Master Data & Directory', 'Upload .xlsx/.xls/.csv/.tsv or manually Add / Edit members with DOB, Gender, Caste, Mobile, Identity Proof & Land Records.', 'members')}
+        ${masterUploadCard('members', 'Member Master', 'GL No, Name, Father Name, DOB, Gender, Caste, Mobile, Village, Aadhaar, PAN, Ration Card, ID Proof Type, ID Proof No, Passbook, Land Records')}
+        <form onsubmit="saveMember(event)" novalidate class="bg-white border border-slate-200 rounded-2xl p-5 mb-6">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-slate-900 text-sm">${editId ? 'Edit Member' : 'Add / Edit Member Manually'}</h3>
+            ${editId ? `<button type="button" onclick="editId=null;memberLandRecords=[{surveyNo:'',khatha:'',extent:'',village:''}];renderView();" class="text-xs text-rose-600 font-semibold">Cancel</button>` : ''}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            ${inputField('mb-gl', 'GL Number', m.glNo, 'GL-101')}
+            ${inputField('mb-name', 'Member Name', m.name)}
+            ${inputField('mb-father', 'Father Name', m.fatherName)}
+            ${dateField('mb-dob', 'DOB', m.dob)}
+            ${selectField('mb-gender', 'Gender', ['Male', 'Female', 'Other'], m.gender)}
+            ${inputField('mb-caste', 'Caste', m.caste, 'OC / BC / SC / ST')}
+            ${inputField('mb-mobile', 'Mobile Number', m.mobile, '10-digit mobile')}
+            ${inputField('mb-village', 'Village', m.village)}
+            ${inputField('mb-aadhaar', 'Aadhaar', m.aadhaar)}
+            ${inputField('mb-pan', 'PAN', m.pan)}
+            ${inputField('mb-ration', 'Ration Card', m.rationCard)}
+            ${inputField('mb-passbook', 'Passbook / Khatha', m.passbook)}
+            ${selectField('mb-idtype', 'Other Identity Proof', ['Voter ID', 'Driving Licence', 'Passport', 'MNREGA Job Card', 'Other'], m.idProofType)}
+            ${inputField('mb-idno', 'Identity Proof Number', m.idProofNo)}
+          </div>
+          <div class="mt-4 pt-4 border-t border-slate-200 bg-slate-50 p-3.5 rounded-xl border">
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-bold text-slate-800">Land Records (Add Multiple)</span>
+              <button type="button" onclick="memberLandRecords.push({surveyNo:'',khatha:'',extent:'',village:''});renderMemberLandRows();" class="text-xs bg-emerald-700 text-white px-2.5 py-1 rounded-lg">+ Add Land</button>
+            </div>
+            <div id="mb-land-rows" class="space-y-2"></div>
+          </div>
+          <button type="submit" class="mt-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-5 py-2.5 rounded-xl">${editId ? 'Update Member' : 'Save Member'}</button>
+        </form>
+        ${renderTable('members', rows, [
+          { k: 'glNo', l: 'GL No' }, { k: 'name', l: 'Name' }, { k: 'dob', l: 'DOB' }, { k: 'gender', l: 'Gender' },
+          { k: 'caste', l: 'Caste' }, { k: 'mobile', l: 'Mobile' }, { k: 'village', l: 'Village' },
+          { k: 'idProofSummary', l: 'Other ID Proof' }, { k: 'landSummary', l: 'Land Records' }
+        ])}
+      `;
+    }
+
+    function renderMemberLandRows() {
+      const box = document.getElementById('mb-land-rows');
+      if (!box) return;
+      box.innerHTML = memberLandRecords.map((lr, i) => `
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center">
+          <input value="${esc(lr.surveyNo)}" oninput="memberLandRecords[${i}].surveyNo=this.value" placeholder="Survey No" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white" />
+          <input value="${esc(lr.khatha)}" oninput="memberLandRecords[${i}].khatha=this.value" placeholder="Khatha / Passbook" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white" />
+          <input value="${esc(lr.extent)}" oninput="memberLandRecords[${i}].extent=this.value" placeholder="Extent (Acres)" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white" />
+          <div class="flex gap-1.5">
+            <input value="${esc(lr.village)}" oninput="memberLandRecords[${i}].village=this.value" placeholder="Land Village" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white" />
+            ${memberLandRecords.length > 1 ? `<button type="button" onclick="memberLandRecords.splice(${i},1);renderMemberLandRows();" class="text-rose-600 font-bold px-2">✕</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function saveMember(e) {
+      e.preventDefault();
+      const lands = memberLandRecords.filter(x => x.surveyNo.trim() || x.khatha.trim() || x.extent.trim() || x.village.trim());
+      const idType = val('mb-idtype');
+      const idNo = val('mb-idno');
+      const rec = {
+        id: editId || uid(),
+        glNo: val('mb-gl'), name: val('mb-name'), fatherName: val('mb-father'),
+        dob: val('mb-dob'), gender: val('mb-gender'), caste: val('mb-caste'), mobile: val('mb-mobile'),
+        village: val('mb-village'), aadhaar: val('mb-aadhaar'), pan: val('mb-pan'),
+        rationCard: val('mb-ration'), passbook: val('mb-passbook'),
+        idProofType: idType, idProofNo: idNo,
+        idProofSummary: [idType, idNo].filter(Boolean).join(': '),
+        landRecords: lands,
+        landSummary: lands.map(l => [l.surveyNo, l.khatha, l.extent, l.village].filter(Boolean).join('/')).join('; ')
+      };
+      upsert('members', rec);
+      memberLandRecords = [{ surveyNo: '', khatha: '', extent: '', village: '' }];
+    }
+
+    function viewLoans() {
+      const r = editId ? db.loans.find(x => x.id === editId) || {} : {};
+      const q = search.toLowerCase();
+      const rows = db.loans.filter(x => !q || Object.values(x).some(v => String(v || '').toLowerCase().includes(q)));
+      return `
+        ${headerBar('Member Loans Records', 'Type GL No to auto-fill from Member Master. Includes Savings Account, Passbooks & Declarations.', 'loans')}
+        ${masterUploadCard('loans', 'Member Loans Records', 'GL No, Savings Account, Loan No, Loan Type, Name, Father Name, Village, Amount, Date, Aadhaar, PAN, Ration Card, Passbooks, Declarations')}
+        <form onsubmit="saveLoan(event)" novalidate class="bg-white border border-slate-200 rounded-2xl p-5 mb-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            ${inputField('ln-gl', 'General No (GL)', r.glNo, 'Type GL & tab', 'onblur="lookupGL(\'ln-gl\',{ \'ln-name\':\'name\',\'ln-father\':\'fatherName\',\'ln-village\':\'village\',\'ln-aadhaar\':\'aadhaar\',\'ln-pan\':\'pan\',\'ln-ration\':\'rationCard\' })"')}
+            ${inputField('ln-sb', 'Savings Account', r.savingsAccount, 'SB Account No')}
+            ${selectField('ln-type', 'Type of Loan', db.heads.loanTypes, r.loanType)}
+            ${inputField('ln-name', 'Name', r.name)}
+            ${inputField('ln-father', 'Father Name', r.fatherName)}
+            ${inputField('ln-village', 'Village', r.village)}
+            ${inputField('ln-amt', 'Loan Amount', r.amount)}
+            ${dateField('ln-date', 'Loan Date', r.date)}
+            ${inputField('ln-no', 'Loan Number', r.loanNo)}
+            ${inputField('ln-aadhaar', 'Aadhaar Number', r.aadhaar)}
+            ${inputField('ln-pan', 'PAN Number', r.pan)}
+            ${inputField('ln-ration', 'Ration Card Number', r.rationCard)}
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-200">
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div class="flex justify-between items-center mb-2">
+                <span class="text-xs font-bold">Land Passbook / Khatha Numbers</span>
+                <button type="button" onclick="loanPassbooks.push('');renderLoanDynamic();" class="text-xs bg-emerald-700 text-white px-2.5 py-1 rounded-lg">+ Add</button>
+              </div>
+              <div id="ln-pb-rows" class="space-y-2"></div>
+            </div>
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div class="flex justify-between items-center mb-2">
+                <span class="text-xs font-bold">Declaration Year & Number</span>
+                <button type="button" onclick="loanDeclarations.push({year:'',number:''});renderLoanDynamic();" class="text-xs bg-emerald-700 text-white px-2.5 py-1 rounded-lg">+ Add</button>
+              </div>
+              <div id="ln-dec-rows" class="space-y-2"></div>
+            </div>
+          </div>
+          <div class="mt-4 flex gap-2">
+            <button type="submit" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-5 py-2.5 rounded-xl">${editId ? 'Update Loan' : 'Save Loan'}</button>
+            ${editId ? `<button type="button" onclick="editId=null;renderView();" class="bg-slate-100 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl">Cancel</button>` : ''}
+          </div>
+        </form>
+        ${renderTable('loans', rows, [
+          { k: 'glNo', l: 'GL' }, { k: 'savingsAccount', l: 'Savings Account' }, { k: 'loanNo', l: 'Loan No' },
+          { k: 'loanType', l: 'Type' }, { k: 'name', l: 'Name' }, { k: 'village', l: 'Village' },
+          { k: 'amount', l: 'Amount' }, { k: 'date', l: 'Date' }, { k: 'passbooksText', l: 'Passbooks' },
+          { k: 'declarationsText', l: 'Declarations' }
+        ])}
+      `;
+    }
+
+    function renderLoanDynamic() {
+      const pb = document.getElementById('ln-pb-rows');
+      if (pb) pb.innerHTML = loanPassbooks.map((v, i) => `<div class="flex gap-2"><input value="${esc(v)}" oninput="loanPassbooks[${i}]=this.value" placeholder="Khatha / Passbook #${i + 1}" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white" />${loanPassbooks.length > 1 ? `<button type="button" onclick="loanPassbooks.splice(${i},1);renderLoanDynamic();" class="text-rose-600 font-bold px-2">✕</button>` : ''}</div>`).join('');
+      const dec = document.getElementById('ln-dec-rows');
+      if (dec) dec.innerHTML = loanDeclarations.map((d, i) => `<div class="flex gap-2"><input value="${esc(d.year)}" oninput="loanDeclarations[${i}].year=this.value" placeholder="Year" class="w-1/3 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white" /><input value="${esc(d.number)}" oninput="loanDeclarations[${i}].number=this.value" placeholder="Declaration No" class="w-2/3 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white" />${loanDeclarations.length > 1 ? `<button type="button" onclick="loanDeclarations.splice(${i},1);renderLoanDynamic();" class="text-rose-600 font-bold px-2">✕</button>` : ''}</div>`).join('');
+    }
+
+    function saveLoan(e) {
+      e.preventDefault();
+      const pbs = loanPassbooks.map(x => x.trim()).filter(Boolean);
+      const decs = loanDeclarations.filter(d => d.year.trim() || d.number.trim());
+      upsert('loans', {
+        id: editId || uid(), glNo: val('ln-gl'), savingsAccount: val('ln-sb'), loanType: val('ln-type'),
+        name: val('ln-name'), fatherName: val('ln-father'), village: val('ln-village'),
+        amount: val('ln-amt'), date: val('ln-date'), loanNo: val('ln-no'),
+        aadhaar: val('ln-aadhaar'), pan: val('ln-pan'), rationCard: val('ln-ration'),
+        passbooks: pbs, declarations: decs,
+        passbooksText: pbs.join(', '), declarationsText: decs.map(d => `${d.year}/${d.number}`).join(', ')
+      });
+      loanPassbooks = [''];
+      loanDeclarations = [{ year: '', number: '' }];
+    }
+
+    function viewLegal() {
+      const r = editId ? db.legalActions.find(x => x.id === editId) || {} : {};
+      const q = search.toLowerCase();
+      const rows = db.legalActions.filter(x => !q || Object.values(x).some(v => String(v || '').toLowerCase().includes(q)));
+      const positions = ['EP Form 2','EP Form 3','EP Form 4','EP Form 5','EP Form 6','EP Form 7','EP Form 8','Decree','71'];
+      return `
+        ${headerBar('Legal Action (71 / EP)', 'GL auto-fill supported. Track 71 & EP case positions.', 'legalActions')}
+        ${masterUploadCard('legalActions', 'Legal Action', 'GL No, Loan No, Name, Father Name, Village, Type, Date, Number, Amount, Position')}
+        <form onsubmit="saveLegal(event)" novalidate class="bg-white border border-slate-200 rounded-2xl p-5 mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          ${inputField('la-gl', 'GL Number', r.glNo, 'Type GL & tab', 'onblur="lookupGL(\'la-gl\',{ \'la-name\':\'name\',\'la-father\':\'fatherName\',\'la-village\':\'village\' })"')}
+          ${inputField('la-loan', 'Loan Number', r.loanNo)}
+          ${inputField('la-name', 'Name', r.name)}
+          ${inputField('la-father', 'Father Name', r.fatherName)}
+          ${inputField('la-village', 'Village', r.village)}
+          ${selectField('la-type', 'Type (71 / EP)', db.heads.legalTypes, r.type)}
+          ${dateField('la-date', 'Legal Action Date', r.date)}
+          ${inputField('la-no', 'Legal Action Number', r.number)}
+          ${inputField('la-amt', 'Amount', r.amount)}
+          ${selectField('la-pos', 'Position', positions, r.position)}
+          <div class="sm:col-span-2 flex items-end gap-2">
+            <button type="submit" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-5 py-2.5 rounded-xl">${editId ? 'Update' : 'Save Legal Action'}</button>
+            ${editId ? `<button type="button" onclick="editId=null;renderView();" class="bg-slate-100 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl">Cancel</button>` : ''}
+          </div>
+        </form>
+        ${renderTable('legalActions', rows, [
+          { k: 'glNo', l: 'GL' }, { k: 'loanNo', l: 'Loan No' }, { k: 'name', l: 'Name' }, { k: 'village', l: 'Village' },
+          { k: 'type', l: 'Type' }, { k: 'date', l: 'Date' }, { k: 'number', l: 'No' }, { k: 'amount', l: 'Amount' }, { k: 'position', l: 'Position' }
+        ])}
+      `;
+    }
+
+    function saveLegal(e) {
+      e.preventDefault();
+      upsert('legalActions', {
+        id: editId || uid(), glNo: val('la-gl'), loanNo: val('la-loan'), name: val('la-name'), fatherName: val('la-father'),
+        village: val('la-village'), type: val('la-type'), date: val('la-date'), number: val('la-no'), amount: val('la-amt'), position: val('la-pos')
+      });
+    }
+
+    function viewSimple(key, title, sub, fields) {
+      const list = getRecords(key);
+      const r = editId ? list.find(x => x.id === editId) || {} : {};
+      const q = search.toLowerCase();
+      const rows = list.filter(x => !q || Object.values(x).some(v => String(v || '').toLowerCase().includes(q)));
+      return `
+        ${headerBar(title, sub, key)}
+        ${masterUploadCard(key, title, fields.map(f => f.l).join(', '))}
+        <form onsubmit="saveSimple(event,'${key}',${JSON.stringify(fields.map(f => f.k))})" novalidate class="bg-white border border-slate-200 rounded-2xl p-5 mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${fields.map(f => f.opts ? selectField('sf_' + f.k, f.l, f.opts, r[f.k]) : (f.k.toLowerCase().includes('date') ? dateField('sf_' + f.k, f.l, r[f.k]) : inputField('sf_' + f.k, f.l, r[f.k]))).join('')}
+          <div class="sm:col-span-2 lg:col-span-3 flex gap-2 pt-1">
+            <button type="submit" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-5 py-2.5 rounded-xl">${editId ? 'Update Entry' : 'Save Entry'}</button>
+            ${editId ? `<button type="button" onclick="editId=null;renderView();" class="bg-slate-100 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl">Cancel</button>` : ''}
+          </div>
+        </form>
+        ${renderTable(key, rows, fields)}
+      `;
+    }
+
+    function uploadGenericFile(e, key) {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      parseUploadedFile(f, rows => {
+        let added = 0;
+        const arr = [...getRecords(key)];
+        rows.forEach(r => {
+          if (key === 'members') {
+            const glNo = pickCol(r, ['glno', 'glnumber', 'generalno', 'gl']);
+            const name = pickCol(r, ['name', 'membername']);
+            if (!glNo && !name) return;
+            const idProofType = pickCol(r, ['idprooftype', 'identityproof', 'otheridproof']);
+            const idProofNo = pickCol(r, ['idproofno', 'identityproofno', 'idnumber']);
+            const landSummary = pickCol(r, ['landrecords', 'landsummary', 'land']);
+            arr.push({
+              id: uid(), glNo, name,
+              fatherName: pickCol(r, ['fathername', 'father']),
+              dob: pickCol(r, ['dob', 'dateofbirth']),
+              gender: pickCol(r, ['gender', 'sex']),
+              caste: pickCol(r, ['caste', 'category']),
+              mobile: pickCol(r, ['mobile', 'mobilenumber', 'phone']),
+              village: pickCol(r, ['village']),
+              aadhaar: pickCol(r, ['aadhaar', 'aadhar']),
+              pan: pickCol(r, ['pan']),
+              rationCard: pickCol(r, ['rationcard', 'ration']),
+              passbook: pickCol(r, ['passbook', 'khatha']),
+              idProofType, idProofNo,
+              idProofSummary: [idProofType, idProofNo].filter(Boolean).join(': '),
+              landRecords: [], landSummary
+            });
+            added++; return;
+          }
+          if (key === 'loans') {
+            const glNo = pickCol(r, ['glno', 'glnumber', 'generalno', 'gl']);
+            const loanNo = pickCol(r, ['loanno', 'loannumber', 'accountno']);
+            const name = pickCol(r, ['name', 'membername']);
+            if (!glNo && !loanNo && !name) return;
+            const passbooksText = pickCol(r, ['passbooks', 'passbook', 'khatha', 'landpassbook']);
+            const declarationsText = pickCol(r, ['declarations', 'declaration']);
+            const passbooks = passbooksText ? passbooksText.split(/[;,]/).map(x => x.trim()).filter(Boolean) : [];
+            const declarations = declarationsText ? declarationsText.split(/[;,]/).map(x => { const p = x.trim().split('/'); return { year: p.length > 1 ? p[0] : '', number: p.length > 1 ? p.slice(1).join('/') : p[0] }; }).filter(x => x.year || x.number) : [];
+            arr.push({
+              id: uid(), glNo,
+              savingsAccount: pickCol(r, ['savingsaccount', 'sbaccount', 'sbno', 'savingaccount']),
+              loanNo, loanType: pickCol(r, ['loantype', 'typeofloan', 'type']), name,
+              fatherName: pickCol(r, ['fathername', 'father']), village: pickCol(r, ['village']),
+              amount: pickCol(r, ['loanamount', 'amount']), date: pickCol(r, ['loandate', 'date']),
+              aadhaar: pickCol(r, ['aadhaar', 'aadhar']), pan: pickCol(r, ['pan']),
+              rationCard: pickCol(r, ['rationcard', 'ration']), passbooks, declarations, passbooksText, declarationsText
+            });
+            added++; return;
+          }
+          if (key === 'legalActions') {
+            const glNo = pickCol(r, ['glno', 'glnumber', 'generalno', 'gl']);
+            const loanNo = pickCol(r, ['loanno', 'loannumber']);
+            const name = pickCol(r, ['name', 'membername']);
+            if (!glNo && !loanNo && !name) return;
+            arr.push({ id: uid(), glNo, loanNo, name, fatherName: pickCol(r, ['fathername', 'father']), village: pickCol(r, ['village']), type: pickCol(r, ['type', 'legaltype', '71ep']), date: pickCol(r, ['date', 'legaldate', 'legalactiondate']), number: pickCol(r, ['number', 'legalnumber', 'casenumber', 'epnumber']), amount: pickCol(r, ['amount', 'claimamount']), position: pickCol(r, ['position', 'stage', 'form']) });
+            added++; return;
+          }
+          if (key === 'importantFiles') {
+            const fileName = pickCol(r, ['filename', 'name', 'title']);
+            if (!fileName && !Object.values(r).some(Boolean)) return;
+            arr.push({ id: uid(), fileName, date: pickCol(r, ['date']), purpose: pickCol(r, ['purpose']), remarks: pickCol(r, ['remarks', 'note']), attachment: null, attachmentName: pickCol(r, ['attachmentname', 'attachment']) });
+            added++; return;
+          }
+          const fields = isCustomMain(key) ? DEFAULT_CUSTOM_FIELDS : (SIMPLE_SCHEMAS[key]?.fields || []);
+          const rec = { id: uid() };
+          let hasVal = false;
+          fields.forEach(fld => {
+            const v = pickCol(r, [fld.l, fld.k, fld.l.replace(/\s+/g, '')]);
+            rec[fld.k] = v;
+            if (v) hasVal = true;
+          });
+          if (hasVal) { arr.push(rec); added++; }
+        });
+        setRecords(key, arr);
+        saveDB();
+        renderNav();
+        renderView();
+        toast(`Imported ${added} records.`);
+      });
+      e.target.value = '';
+    }
+
+    function getTemplateCols(key) {
+      if (key === 'members') return ['GL No', 'Name', 'Father Name', 'DOB', 'Gender', 'Caste', 'Mobile', 'Village', 'Aadhaar', 'PAN', 'Ration Card', 'Passbook', 'ID Proof Type', 'ID Proof No', 'Land Records'];
+      if (key === 'loans') return ['GL No', 'Savings Account', 'Loan No', 'Loan Type', 'Name', 'Father Name', 'Village', 'Amount', 'Date', 'Aadhaar', 'PAN', 'Ration Card', 'Passbooks', 'Declarations'];
+      if (key === 'legalActions') return ['GL No', 'Loan No', 'Name', 'Father Name', 'Village', 'Type', 'Date', 'Number', 'Amount', 'Position'];
+      if (key === 'importantFiles') return ['File Name', 'Date', 'Purpose', 'Remarks', 'Attachment Name'];
+      if (isCustomMain(key)) return DEFAULT_CUSTOM_FIELDS.map(f => f.l);
+      return (SIMPLE_SCHEMAS[key]?.fields || []).map(f => f.l);
+    }
+
+    function downloadTemplateFor(key) {
+      const cols = getTemplateCols(key);
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet([cols]);
+        XLSX.utils.book_append_sheet(wb, ws, 'Template');
+        XLSX.writeFile(wb, `Master_Template_${key}.xlsx`);
+        toast('Master Excel template downloaded.');
+      } else {
+        downloadCSV(`Master_Template_${key}.csv`, cols, []);
+        toast('Master CSV template downloaded.');
+      }
+    }
+
+    function saveSimple(e, key, keys) {
+      e.preventDefault();
+      const rec = { id: editId || uid() };
+      keys.forEach(k => rec[k] = val('sf_' + k));
+      upsert(key, rec);
+    }
+
+    function upsert(key, rec) {
+      const arr = [...getRecords(key)];
+      const i = arr.findIndex(x => x.id === rec.id);
+      if (i > -1) arr[i] = rec; else arr.unshift(rec);
+      setRecords(key, arr);
+      editId = null;
+      saveDB();
+      renderNav();
+      renderView();
+      toast('Saved.');
+    }
+
+    function nextSearchMatch(total) {
+      if (!total) return;
+      searchMatchIdx = (searchMatchIdx + 1) % total;
+      renderView();
+      const row = document.getElementById(`tbl-row-${searchMatchIdx}`);
+      if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function renderTable(key, rows, cols, isFiles = false) {
+      const safeIdx = rows.length ? (searchMatchIdx % rows.length) : 0;
+      const matchBadge = search ? `${rows.length ? safeIdx + 1 : 0}/${rows.length}` : `${rows.length} Records`;
+      return `<div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+        <div class="p-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-800">${matchBadge}</span>
+          <div class="flex items-center gap-1.5">
+            <input id="tbl-search" value="${esc(search)}" oninput="search=this.value;searchMatchIdx=0;renderView();" placeholder="Search reports..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs w-52 sm:w-60" />
+            <button type="button" onclick="nextSearchMatch(${rows.length})" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Next</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto"><table class="w-full text-left text-xs">
+          <thead class="bg-slate-100 text-slate-700"><tr>${cols.map(c => `<th class="p-3">${c.l}</th>`).join('')}<th class="p-3 text-right">Actions</th></tr></thead>
+          <tbody class="divide-y divide-slate-200">
+            ${rows.length ? rows.map((r, idx) => {
+              const activeMatch = Boolean(search) && idx === safeIdx;
+              return `<tr id="tbl-row-${idx}" class="${activeMatch ? 'bg-amber-100/80 ring-1 ring-inset ring-amber-400' : ''}">${cols.map(c => {
+                if (isFiles && c.k === 'attachmentName') {
+                  return `<td class="p-3">${r.attachment?.dataUrl
+                    ? `<a href="${r.attachment.dataUrl}" download="${esc(r.attachment.name || 'attachment')}" class="text-emerald-700 font-semibold underline">${esc(r.attachment.name || 'Download')}</a>`
+                    : (esc(r.attachmentName) || '—')}</td>`;
+                }
+                return `<td class="p-3">${esc(r[c.k]) || '—'}</td>`;
+              }).join('')}<td class="p-3 text-right whitespace-nowrap">
+                <button type="button" onclick="startEdit('${key}','${r.id}')" class="text-blue-700 font-semibold mr-2">Edit</button>
+                <button type="button" onclick="delRec('${key}','${r.id}')" class="text-rose-600 font-semibold">Delete</button>
+              </td></tr>`;
+            }).join('') : `<tr><td colspan="${cols.length + 1}" class="p-6 text-center text-slate-400">No records yet.</td></tr>`}
+          </tbody>
+        </table></div>
+      </div>`;
+    }
+
+    function startEdit(key, id) {
+      editId = id;
+      pendingAttachment = null;
+      if (key === 'loans') {
+        const r = db.loans.find(x => x.id === id);
+        loanPassbooks = r?.passbooks?.length ? [...r.passbooks] : [''];
+        loanDeclarations = r?.declarations?.length ? r.declarations.map(d => ({ ...d })) : [{ year: '', number: '' }];
+      }
+      if (key === 'members') {
+        const r = db.members.find(x => x.id === id);
+        memberLandRecords = r?.landRecords?.length ? r.landRecords.map(l => ({ ...l })) : [{ surveyNo: '', khatha: '', extent: '', village: '' }];
+      }
+      renderView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function delRec(key, id) {
+      confirmAction('Delete Record', 'Remove this record permanently?', () => {
+        setRecords(key, getRecords(key).filter(x => x.id !== id));
+        if (editId === id) editId = null;
+        saveDB();
+        renderNav();
+        renderView();
+        toast('Deleted.');
+      });
+    }
+
+    function openHeadModal() { document.getElementById('hm-name').value = ''; openModal('head-modal'); }
+    function submitHeadModal(e) {
+      e.preventDefault();
+      const cat = document.getElementById('hm-category').value;
+      const name = val('hm-name');
+      if (!name) return toast('Enter a head name.', 'err');
+      if (cat === 'mainHeads') {
+        const id = uid('mh');
+        db.customMainHeads.push({ id, label: name });
+        db.customMainData[id] = [];
+        saveDB();
+        closeModal('head-modal');
+        go(id);
+        toast(`Main Head "${name}" created.`);
+        return;
+      }
+      db.heads[cat].push(name);
+      saveDB();
+      closeModal('head-modal');
+      renderView();
+      toast('Head created.');
+    }
+
+    function openSettingsModal() {
+      document.getElementById('st-society').value = db.meta.societyName;
+      document.getElementById('st-date').value = db.meta.handoverDate;
+      document.getElementById('st-ceo').value = db.meta.ceoName;
+      document.getElementById('st-retiring').value = db.meta.retiringSecretary;
+      document.getElementById('st-incoming').value = db.meta.incomingSecretary;
+      openModal('settings-modal');
+    }
+    function submitSettingsModal(e) {
+      e.preventDefault();
+      db.meta.societyName = val('st-society') || DEFAULT_DATA.meta.societyName;
+      db.meta.handoverDate = val('st-date');
+      db.meta.ceoName = val('st-ceo');
+      db.meta.retiringSecretary = val('st-retiring');
+      db.meta.incomingSecretary = val('st-incoming');
+      saveDB();
+      closeModal('settings-modal');
+      renderView();
+      toast('Settings saved.');
+    }
+
+    function downloadCSV(filename, headers, rows) {
+      const escCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = [headers.map(escCell).join(','), ...rows.map(r => r.map(escCell).join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    function exportKeyExcel(key) {
+      const rows = getRecords(key).map(({ id, attachment, landRecords, ...rest }) => ({
+        ...rest,
+        ...(key === 'importantFiles' ? { attachmentName: attachment?.name || rest.attachmentName || '' } : {})
+      }));
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Status: 'No records' }]);
+        XLSX.utils.book_append_sheet(wb, ws, key.slice(0, 31));
+        XLSX.writeFile(wb, `PKGudem_${key}_31-12-2026.xlsx`);
+        toast('Excel report downloaded.');
+      } else {
+        exportKeyCSV(key);
+      }
+    }
+
+    function exportKeyCSV(key) {
+      const rows = getRecords(key).map(({ id, attachment, landRecords, ...rest }) => ({
+        ...rest,
+        ...(key === 'importantFiles' ? { attachmentName: attachment?.name || rest.attachmentName || '' } : {})
+      }));
+      if (!rows.length) return toast('No records to export.', 'err');
+      const keys = Object.keys(rows[0]);
+      downloadCSV(`PKGudem_${key}_31-12-2026.csv`, keys, rows.map(r => keys.map(k => r[k])));
+      toast('CSV report downloaded.');
+    }
+
+    function exportAllExcelOrCSV() {
+      const allKeys = [...BASE_KEYS, ...db.customMainHeads.map(h => h.id)];
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+        allKeys.forEach(k => {
+          const rows = getRecords(k).map(({ id, attachment, landRecords, ...rest }) => ({
+            ...rest,
+            ...(k === 'importantFiles' ? { attachmentName: attachment?.name || rest.attachmentName || '' } : {})
+          }));
+          const title = isCustomMain(k) ? (db.customMainHeads.find(h => h.id === k)?.label || k) : k;
+          const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Status: 'No records' }]);
+          XLSX.utils.book_append_sheet(wb, ws, title.slice(0, 31));
+        });
+        XLSX.writeFile(wb, 'PKGudem_PACS_Overall_Handover_31-12-2026.xlsx');
+        toast('Overall Excel workbook downloaded.');
+      } else {
+        const all = [];
+        allKeys.forEach(k => getRecords(k).forEach(r => all.push([k, JSON.stringify(r)])));
+        downloadCSV('PKGudem_PACS_Overall_Handover_31-12-2026.csv', ['Module', 'Record'], all);
+        toast('Overall CSV downloaded.');
+      }
+    }
+
+    function openPrintRegister() {
+      const sec = (title, arr, cols) => `<h3>${esc(title)} (${arr.length})</h3><table><thead><tr>${cols.map(c => `<th>${c.l}</th>`).join('')}</tr></thead><tbody>${
+        arr.length ? arr.map(r => `<tr>${cols.map(c => `<td>${esc(r[c.k] ?? '')}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${cols.length}">No records</td></tr>`
+      }</tbody></table>`;
+      document.getElementById('print-register').innerHTML = `
+        <div style="text-align:center;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px;">
+          <h1 style="font-size:16px;font-weight:800;margin:0;">${esc(db.meta.societyName)}</h1>
+          <div style="font-size:11px;">Secretary Retirement Record Handover Register &bull; Date: ${esc(db.meta.handoverDate || '31-12-2026')}</div>
+        </div>
+        ${sec('Member Master', db.members, [
+          { k: 'glNo', l: 'GL No' }, { k: 'name', l: 'Name' }, { k: 'dob', l: 'DOB' }, { k: 'gender', l: 'Gender' },
+          { k: 'caste', l: 'Caste' }, { k: 'mobile', l: 'Mobile' }, { k: 'village', l: 'Village' },
+          { k: 'idProofSummary', l: 'Other ID Proof' }, { k: 'landSummary', l: 'Land Records' }
+        ])}
+        ${sec('Member Loans Records', db.loans, [
+          { k: 'glNo', l: 'GL No' }, { k: 'savingsAccount', l: 'Savings Account' }, { k: 'loanNo', l: 'Loan No' },
+          { k: 'loanType', l: 'Loan Type' }, { k: 'name', l: 'Name' }, { k: 'village', l: 'Village' },
+          { k: 'amount', l: 'Amount' }, { k: 'date', l: 'Date' }, { k: 'passbooksText', l: 'Passbooks' }, { k: 'declarationsText', l: 'Declarations' }
+        ])}
+        ${sec('Admission Registers', db.admissionRegisters, [{ k: 'bookNum', l: 'Book Number' }, { k: 'count', l: 'Count' }, { k: 'remarks', l: 'Remarks' }])}
+        ${sec('Minutes Books', db.minutesBooks, [{ k: 'bookName', l: 'Name of the Book' }, { k: 'fromDate', l: 'From Date' }, { k: 'toDate', l: 'To Date' }, { k: 'count', l: 'Count' }, { k: 'remarks', l: 'Remarks' }])}
+        ${sec('Society Important Files', db.importantFiles, [{ k: 'fileName', l: 'File Name' }, { k: 'date', l: 'Date' }, { k: 'purpose', l: 'Purpose' }, { k: 'remarks', l: 'Remarks' }, { k: 'attachmentName', l: 'Attachment' }])}
+        ${sec('Electronic Stationery', db.electronicStationery, [{ k: 'deviceName', l: 'Device Name' }, { k: 'workingStatus', l: 'Working Status' }, { k: 'count', l: 'Count' }, { k: 'remarks', l: 'Remarks' }])}
+        ${sec('Ledgers', db.ledgers, [{ k: 'name', l: 'Ledger Name' }, { k: 'books', l: 'Books' }, { k: 'fromDate', l: 'From Date' }, { k: 'toDate', l: 'To Date' }, { k: 'whereKept', l: 'Where Kept' }, { k: 'ceo', l: 'CEO' }])}
+        ${sec('Cash Books', db.cashbooks, [{ k: 'fy', l: 'FY' }, { k: 'name', l: 'Cash Book' }, { k: 'openingClosing', l: 'Opening / Closing Notes' }, { k: 'ceo', l: 'CEO' }, { k: 'date', l: 'Date' }])}
+        ${sec('Audit Reports', db.audits, [{ k: 'name', l: 'Audit Name' }, { k: 'fy', l: 'FY' }, { k: 'auditor', l: 'Auditor' }, { k: 'ceo', l: 'CEO' }, { k: 'date', l: 'Date' }])}
+        ${sec('Important Reports', db.importantReports, [{ k: 'name', l: 'Report Name' }, { k: 'date', l: 'Date' }, { k: 'relatedTo', l: 'Related To' }, { k: 'note', l: 'Note' }])}
+        ${sec('Legal Action', db.legalActions, [{ k: 'glNo', l: 'GL No' }, { k: 'loanNo', l: 'Loan No' }, { k: 'name', l: 'Name' }, { k: 'type', l: 'Type' }, { k: 'date', l: 'Date' }, { k: 'number', l: 'Case No' }, { k: 'amount', l: 'Amount' }, { k: 'position', l: 'Position' }])}
+        ${sec('Receipt Books', db.receiptBooks, [{ k: 'fy', l: 'FY' }, { k: 'count', l: 'Books' }, { k: 'fromDate', l: 'From Date' }, { k: 'toDate', l: 'To Date' }])}
+        ${sec('Other / Pending Docs', db.otherDocs, [{ k: 'name', l: 'Document Name' }, { k: 'date', l: 'Date' }, { k: 'serialNo', l: 'Serial No' }, { k: 'remarks', l: 'Remarks' }])}
+        ${sec('Custom Modules', db.customEntries, [{ k: 'moduleHead', l: 'Module' }, { k: 'title', l: 'Title' }, { k: 'date', l: 'Date' }, { k: 'refNo', l: 'Ref / Serial' }, { k: 'remarks', l: 'Remarks' }])}
+        ${db.customMainHeads.map(h => sec(h.label, getRecords(h.id), DEFAULT_CUSTOM_FIELDS)).join('')}
+        <div style="display:flex;justify-content:space-between;margin-top:42px;text-align:center;">
+          <div style="width:30%;border-top:1px solid #000;padding-top:4px;"><strong>Retiring Secretary</strong><br/>${esc(db.meta.retiringSecretary)}</div>
+          <div style="width:30%;border-top:1px solid #000;padding-top:4px;"><strong>Receiving Officer / New Secretary</strong><br/>${esc(db.meta.incomingSecretary)}</div>
+          <div style="width:30%;border-top:1px solid #000;padding-top:4px;"><strong>CEO / President</strong><br/>${esc(db.meta.ceoName)}</div>
+        </div>
+      `;
+      window.print();
+    }
+
+    function loadSampleData() {
+      db.members = [
+        { id: uid(), glNo: '101', name: 'Venkateswara Rao', fatherName: 'Appa Rao', dob: '15-05-1975', gender: 'Male', caste: 'BC-D', mobile: '9876543210', village: 'P.K. Gudem', aadhaar: '[Aadhaar Redacted]', pan: 'ABCDE1111F', rationCard: 'WAP001', passbook: 'PB-101', idProofType: 'Voter ID', idProofNo: 'AP1234567', idProofSummary: 'Voter ID: AP1234567', landRecords: [{ surveyNo: '42/1', khatha: '101', extent: '2.50', village: 'P.K. Gudem' }], landSummary: '42/1/101/2.50/P.K. Gudem' },
+        { id: uid(), glNo: '102', name: 'Srinivasulu', fatherName: 'Ramulu', dob: '02-08-1982', gender: 'Male', caste: 'OC', mobile: '9876543211', village: 'P.K. Gudem', aadhaar: '[Aadhaar Redacted]', pan: 'FGHIJ2222K', rationCard: 'WAP002', passbook: 'PB-102', idProofType: 'Driving Licence', idProofNo: 'DL-8899', idProofSummary: 'Driving Licence: DL-8899', landRecords: [], landSummary: '' }
+      ];
+      db.loans = [{ id: uid(), glNo: '101', savingsAccount: 'SB-501', loanType: 'ST Other', name: 'Venkateswara Rao', fatherName: 'Appa Rao', village: 'P.K. Gudem', amount: '75000', date: '10-06-2026', loanNo: 'ST-77', aadhaar: '[Aadhaar Redacted]', pan: 'ABCDE1111F', rationCard: 'WAP001', passbooks: ['PB-101'], declarations: [{ year: '2026', number: 'DEC-19' }], passbooksText: 'PB-101', declarationsText: '2026/DEC-19' }];
+      db.admissionRegisters = [{ id: uid(), bookNum: 'AR-01', count: '3', remarks: 'Completed up to 2026' }];
+      db.minutesBooks = [{ id: uid(), bookName: 'Board Minutes Book', fromDate: '01-04-2024', toDate: '31-12-2026', count: '2', remarks: 'Signed & verified' }];
+      db.importantFiles = [{ id: uid(), fileName: 'Byelaws Amendment File', date: '18-11-2026', purpose: 'Regulatory compliance', remarks: 'Original copy in safe', attachment: null, attachmentName: '' }];
+      db.electronicStationery = [{ id: uid(), deviceName: 'Laser Printer', workingStatus: 'Working', count: '2', remarks: 'Toner available' }];
+      db.ledgers = [{ id: uid(), name: 'General Ledger', books: '4', fromDate: '01-04-2026', toDate: '31-12-2026', whereKept: 'Safe-1', ceo: 'K. Prasad' }];
+      db.cashbooks = [{ id: uid(), fy: '2025-26', name: 'Main Cash Book', openingClosing: 'Balanced', ceo: 'K. Prasad', date: '31-03-2026' }];
+      db.audits = [{ id: uid(), name: 'Statutory Audit', fy: '2024-25', auditor: 'M. Rao', ceo: 'K. Prasad', date: '15-11-2025' }];
+      db.importantReports = [{ id: uid(), name: 'Board Resolution', date: '12-12-2026', relatedTo: 'Resolution', note: 'Charge handover approval' }];
+      db.legalActions = [{ id: uid(), glNo: '101', loanNo: 'ST-77', name: 'Venkateswara Rao', fatherName: 'Appa Rao', village: 'P.K. Gudem', type: 'EP', date: '04-08-2026', number: 'EP-14', amount: '75000', position: 'EP Form 5' }];
+      db.receiptBooks = [{ id: uid(), fy: '2026-27', count: '6', fromDate: '01-04-2026', toDate: '31-12-2026' }];
+      db.otherDocs = [{ id: uid(), name: 'Pending Land Verification', date: '20-12-2026', serialNo: 'OD-09', remarks: 'Awaiting MRO sign' }];
+      saveDB();
+      renderNav();
+      renderView();
+      toast('Sample data loaded.');
+    }
+
+    function resetDemoData() {
+      confirmAction('Reset Demo Data', 'Clear all saved records and reset to blank W/139 template?', () => {
+        db = structuredClone(DEFAULT_DATA);
+        saveDB();
+        go('dashboard');
+        toast('Reset complete.');
+      });
+    }
+
+    document.getElementById('confirm-yes').addEventListener('click', () => {
+      if (confirmFn) confirmFn();
+      closeModal('confirm-modal');
+    });
+
+    renderNav();
+    renderView();
+  </script>
+</body>
+</html>
